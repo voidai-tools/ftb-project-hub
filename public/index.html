@@ -91,6 +91,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .tab:hover { color: var(--ink); background: var(--paper); }
 .tab[aria-selected="true"] { color: var(--layout); background: var(--layout-soft); }
 .tab.archived { font-style: italic; }
+body.editing .tab[data-pid] { cursor: grab; touch-action: pan-y; }
+.tabs.sorting, .tabs.sorting * { cursor: grabbing !important; user-select: none; }
+.tab.dragging { opacity: .45; }
+.tab.drop-before { box-shadow: -3px 0 0 var(--layout); }
+.tab.drop-after { box-shadow: 3px 0 0 var(--layout); }
 .notice.arch { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 /* Project Archive: manila-folder cards */
 .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px 16px; }
@@ -772,7 +777,10 @@ function render() {
   const tabs = document.getElementById("tabs");
   // Archived projects stay off the bar (unless one is open) and live in the Archive menu.
   tabs.replaceChildren(pickupTab(), h("span", { class: "tab-sep", "aria-hidden": "true" }), ...state.hub.projects.filter(pr => !pr.archived || pr.id === state.current).map(pr =>
-    h("button", { class: "tab" + (pr.archived ? " archived" : ""), role: "tab", "aria-selected": String(pr.id === state.current), onclick: () => openProject(pr.id) }, pr.name)),
+    h("button", { class: "tab" + (pr.archived ? " archived" : ""), role: "tab", "aria-selected": String(pr.id === state.current), "data-pid": pr.id,
+      title: state.editing ? "Drag to reorder (or Alt + ← / →)" : null,
+      onclick: e => { if (tabDragged) { tabDragged = false; e.preventDefault(); return; } openProject(pr.id); },
+      onpointerdown: e => dragTab(e, pr), onkeydown: e => nudgeTab(e, pr) }, pr.name)),
     ...(state.editing ? [h("button", { class: "tab", onclick: () => openProjectEditor(null) }, "+ Project")] : []));
 
   document.getElementById("galBtn").setAttribute("aria-selected", String(onGallery));
@@ -884,6 +892,57 @@ function stageTag(p, s) {
     h("option", { value: "" }, st ? "No status" : "+ Status"),
     STAGES.map(x => h("option", { value: x.id, selected: x.id === s.stage }, x.label)));
   return sel;
+}
+
+// Edit mode: drag a project tab sideways to change the order on the bar (saved for everyone). A press that
+// doesn't move just opens the project as usual.
+let tabDragged = false;
+function moveProject(pr, beforeId) {
+  const list = state.hub.projects;
+  list.splice(list.indexOf(pr), 1);
+  const i = beforeId ? list.findIndex(x => x.id === beforeId) : -1;
+  i < 0 ? list.push(pr) : list.splice(i, 0, pr);
+  saveHub(); render();
+}
+function dragTab(e, pr) {
+  if (!state.editing || e.button) return;
+  const bar = document.getElementById("tabs"), me = e.currentTarget, x0 = e.clientX;
+  const tabs = [...bar.querySelectorAll(".tab[data-pid]")];
+  let moving = false, before;   // before: tab it lands in front of (null = the end), undefined = no change
+  const clear = () => tabs.forEach(t => t.classList.remove("drop-before", "drop-after"));
+  const onMove = ev => {
+    if (!moving && Math.abs(ev.clientX - x0) < 6) return;
+    if (!moving) { moving = true; me.classList.add("dragging"); bar.classList.add("sorting"); }
+    const r = bar.getBoundingClientRect();
+    if (ev.clientX < r.left + 30) bar.scrollLeft -= 12; else if (ev.clientX > r.right - 30) bar.scrollLeft += 12;
+    const t = tabs.find(b => { const br = b.getBoundingClientRect(); return ev.clientX < br.left + br.width / 2; }) || null;
+    clear();
+    const i = t ? tabs.indexOf(t) : tabs.length;
+    if (tabs[i] === me || tabs[i - 1] === me) { before = undefined; return; }
+    before = t;
+    t ? t.classList.add("drop-before") : tabs.at(-1).classList.add("drop-after");
+  };
+  const end = drop => {
+    removeEventListener("pointermove", onMove); removeEventListener("pointerup", onUp);
+    removeEventListener("pointercancel", onCancel); removeEventListener("keydown", onKey);
+    clear(); me.classList.remove("dragging"); bar.classList.remove("sorting");
+    if (!moving) return;
+    tabDragged = true; setTimeout(() => { tabDragged = false; }, 0);
+    if (drop && before !== undefined) moveProject(pr, before ? before.dataset.pid : null);
+  };
+  const onUp = () => end(true), onCancel = () => end(false);
+  const onKey = ev => { if (ev.key === "Escape") end(false); };
+  addEventListener("pointermove", onMove); addEventListener("pointerup", onUp);
+  addEventListener("pointercancel", onCancel); addEventListener("keydown", onKey);
+}
+function nudgeTab(e, pr) {
+  if (!state.editing || !e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  e.preventDefault();
+  const ids = [...document.querySelectorAll("#tabs .tab[data-pid]")].map(t => t.dataset.pid);
+  const i = ids.indexOf(pr.id), j = i + (e.key === "ArrowLeft" ? -1 : 1);
+  if (j < 0 || j >= ids.length) return;
+  moveProject(pr, e.key === "ArrowLeft" ? ids[j] : ids[j + 1] || null);
+  document.querySelector(`#tabs .tab[data-pid="${CSS.escape(pr.id)}"]`)?.focus();
 }
 
 function card(p, s) {
