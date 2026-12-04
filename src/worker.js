@@ -53,6 +53,10 @@ const MIGRATIONS = [
     for (const l of s.links) l.id ||= `${s.id}-link-${s.links.indexOf(l) + 1}`;
     s.layout = ["models", "link:" + plans.id, "refs", "notes", "paint", "stock", ...s.links.filter(l => l !== plans).map(l => "link:" + l.id)];
   } },
+  { id: "xumo-green-wall-plan-pdf", run: hub => {   // 2026-12-04: Ben wants the Green Wall build plan to show the red PDF icon
+    const s = hub.projects.find(x => x.id === "hg-xumo")?.sections?.find(x => /green wall/i.test(x.title || ""));
+    for (const l of s?.links || []) if (/build plan/i.test(l.title || "")) l.type = "pdf";
+  } },
 ];
 
 const APS = "https://developer.api.autodesk.com";

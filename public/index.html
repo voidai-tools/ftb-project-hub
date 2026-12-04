@@ -187,6 +187,9 @@ body.editing .card-edit { display: inline-flex; }
 .ref-edit { position: relative; }
 .ref-edit .icon-btn { position: absolute; top: 2px; right: 2px; background: rgba(10,14,20,.7); color: #fff; padding: 0 6px; font-size: 16px; }
 .blk { position: relative; }
+.ft-pick { display: none; }
+body.editing .ft-pick { display: block; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 30px; height: 22px; opacity: 0; cursor: pointer; }
+body.editing .blk:has(> .ft-pick:hover) .ft { outline: 2px solid var(--layout); outline-offset: 1px; }
 .grip { display: none; }
 body.editing .grip { display: grid; place-items: center; position: absolute; left: -13px; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 13px; height: 26px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--ink-2); cursor: grab; touch-action: none; font-size: 13px; line-height: 1; }
@@ -628,14 +631,22 @@ function toast(msg) {
 const TYPES = {
   slides: { label: "SLD", color: "#d69a00" }, docs: { label: "DOC", color: "#2f6fde" }, sheets: { label: "XLS", color: "#1e8e4e" },
   drive: { label: "DRV", color: "#3a7d44" }, pdf: { label: "PDF", color: "#c4392f" }, autodesk: { label: "3D", color: "#1b1f24" },
-  "3dm": { label: "3DM", color: "#6b5bd6" }, skp: { label: "SKP", color: "#b5413a" }, dxf: { label: "DXF", color: "#0f7c8c" }, link: { label: "URL", color: "#6b7380" },
+  "3dm": { label: "3DM", color: "#6b5bd6" }, skp: { label: "SKP", color: "#b5413a" }, dxf: { label: "DXF", color: "#0f7c8c" },
+  dwg: { label: "DWG", color: "#9a6a1f" }, stp: { label: "STP", color: "#475569" }, img: { label: "IMG", color: "#a21caf" },
+  video: { label: "VID", color: "#be185d" }, link: { label: "URL", color: "#6b7380" },
 };
+// Names for the icon picker (Edit). A link with no chosen type gets one from its address/title (linkType).
+const TYPE_NAMES = { pdf: "PDF", drive: "Google Drive", slides: "Google Slides", docs: "Google Doc", sheets: "Google Sheet",
+  "3dm": "Rhino .3dm", skp: "SketchUp .skp", dxf: "DXF", dwg: "DWG", stp: "STEP .stp", autodesk: "Autodesk viewer",
+  img: "Image", video: "Video", link: "Web link" };
 function linkType(l) {
   if (l.type && TYPES[l.type]) return l.type;
   const u = (l.url || "").toLowerCase(), t = (l.title || "").toLowerCase();
   if (/\.3dm\b/.test(u + t)) return "3dm";
   if (/\.skp\b|skp model/.test(u + t)) return "skp";
   if (/\.dxf\b/.test(u + t)) return "dxf";
+  if (/\.dwg\b/.test(u + t)) return "dwg";
+  if (/\.ste?p\b/.test(u + t)) return "stp";
   if (/\.pdf\b|acrobat\.adobe/.test(u + t)) return "pdf";
   if (u.includes("docs.google.com/presentation")) return "slides";
   if (u.includes("docs.google.com/spreadsheets")) return "sheets";
@@ -917,7 +928,14 @@ function cardBlocks(p, s, notes, paint) {
   if (notes.length) blocks.push({ key: "notes", label: "build notes", el: h("ul", { class: "notes" }, notes.map(n => h("li", {}, n))) });
   if (paint.length) blocks.push({ key: "paint", label: "paint notes", el: h("div", { class: "paint-notes" }, h("span", { class: "lbl" }, "Paint"), h("ul", { class: "notes" }, paint.map(n => h("li", {}, n)))) });
   if ((s.materials || []).length) blocks.push({ key: "stock", label: "stock", el: h("div", { class: "mats" }, h("span", { class: "lbl" }, "Stock"), s.materials.map(m => h("span", { class: "mat" }, m))) });
-  for (const [l, key] of linkEntries(s)) blocks.push({ key, label: l.title || "link", link: true, el: linkRow(l) });
+  for (const [l, key] of linkEntries(s)) {
+    // In Edit mode the file badge is a picker: click it to choose the icon.
+    const el = linkRow(l);
+    const pick = typePicker(l, () => { saveHub(); render(); });
+    pick.classList.add("ft-pick"); pick.title = "Choose the icon";
+    el.append(pick);
+    blocks.push({ key, label: l.title || "link", link: true, el });
+  }
   return arrangeBlocks(blocks, s.layout);
 }
 // Blocks named in the saved layout go in that order. One the layout doesn't know yet (a new link, paint notes
@@ -1034,6 +1052,14 @@ function vtile(s, v) {
   if (!(v.urn && state.mode === "live")) return tile;
   return h("div", { class: "vrow" }, tile,
     h("a", { class: "vdl", href: modelDownload(v), title: "Download the original model file", "aria-label": `Download model: ${v.label || s.title}` }, "⤓"));
+}
+
+// Pick a link's icon. "Automatic" goes by the address (a Drive link shows DRV), so a PDF kept on Drive can say PDF.
+function typePicker(l, onpick) {
+  const auto = { ...l, type: "" };
+  return h("select", { "aria-label": "Icon", onchange: e => { if (e.target.value) l.type = e.target.value; else delete l.type; onpick?.(); } },
+    h("option", { value: "" }, `Automatic (${TYPES[linkType(auto)].label})`),
+    Object.entries(TYPE_NAMES).map(([k, n]) => h("option", { value: k, selected: l.type === k }, `${TYPES[k].label} · ${n}`)));
 }
 
 function linkRow(l) {
@@ -1320,6 +1346,7 @@ function openSectionEditor(p, s, opts = {}) {
         field("Title", h("input", { value: l.title || "", oninput: e => l.title = e.target.value })),
         h("button", { class: "btn ghost danger", type: "button", onclick: () => { draft.links.splice(i, 1); drawLinks(); } }, "Remove")),
       field("URL", h("input", { value: l.url || "", placeholder: "https://docs.google.com/…", oninput: e => l.url = e.target.value })),
+      field("Icon", typePicker(l)),
       field("Note", h("input", { value: l.note || "", oninput: e => l.note = e.target.value })))));
   }
   drawViewers(); drawLinks(); drawRefs();
