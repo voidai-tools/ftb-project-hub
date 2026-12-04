@@ -5,6 +5,7 @@
 // Team routes (behind Cloudflare Access like the rest of /api):
 //   GET    /api/shares?urn=<urn>                -> { token, url } or {}
 //   POST   /api/shares  { urn, label, project } -> { token, url }
+//   GET    /api/shares/<token>                   -> { urn, sketchfab, label } of the model a link shows
 //   DELETE /api/shares/<token>                   -> turns the link off
 // Public routes (Cloudflare Access must Bypass the path /share for these):
 //   GET /share/<token>          -> a bare page with the Autodesk viewer and that one model
@@ -45,6 +46,11 @@ export async function sharesRoute(request, env, url) {
     return Response.json({ token, url: shareUrl(url, token) });
   }
   const del = url.pathname.match(/^\/api\/shares\/([A-Za-z0-9]{24})$/);
+  if (del && method === "GET") {
+    const share = await env.HUB.get(`share:${del[1]}`, "json");
+    if (!share) return Response.json({ error: "Link not found" }, { status: 404 });
+    return Response.json({ urn: share.urn || "", sketchfab: share.sketchfab || "", label: share.label || "" });
+  }
   if (del && method === "DELETE") {
     const user = await currentUser(request, env);
     if (!user) return Response.json({ error: "Sign in first" }, { status: 401 });
