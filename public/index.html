@@ -168,7 +168,7 @@ body.editing .card-edit { display: inline-flex; }
 .vtile { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; border: 0; padding: 7px 14px 7px 10px; cursor: pointer; background: var(--paper); text-align: left; color: var(--ink); }
 .vtile:hover { background: var(--layout-soft); }
 .vtile .vicon { flex: none; width: 34px; height: 30px; display: grid; place-items: center; border-radius: 4px; overflow: hidden; color: var(--layout); }
-.vtile .vicon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vtile .vicon img { width: 100%; height: 100%; object-fit: cover; display: block; background: #e9ecef; }
 .vtile .vicon svg.iso { width: 30px; height: 26px; }
 .vtile .vname { flex: 1 1 auto; min-width: 4.5em; font: 600 13.5px/1.2 var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vtile .vopen { flex: none; font: 600 12.5px/1 var(--f-body); color: var(--layout); white-space: nowrap; }
@@ -1027,6 +1027,30 @@ function dragBlock(e, s, key) {
   addEventListener("pointercancel", onCancel); addEventListener("keydown", onKey);
 }
 
+// Autodesk's own thumbnail is often missing or blank for uploads (Rhino files saved without a preview image, for one).
+// So the first time anyone opens a model, take a small picture of it in the viewer and keep it on the row.
+function saveViewerThumb(viewer, v) {
+  if (state.mode !== "live" || (v.thumb && v.thumbUrn === v.urn)) return;
+  const urn = v.urn;
+  try {
+    viewer.getScreenShot(240, 200, src => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = 120; c.height = 100;
+        const g = c.getContext("2d");
+        g.fillStyle = "#e9ecef"; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        if (v.urn !== urn) return;
+        v.thumb = c.toDataURL("image/jpeg", 0.8); v.thumbUrn = urn;
+        saveHubQuiet();
+        if (src.startsWith("blob:")) URL.revokeObjectURL(src);
+      };
+      img.src = src;
+    });
+  } catch {}
+}
+
 function vtile(s, v) {
   resolveFtbShare(v);
   const st = viewerState(v);
@@ -1035,7 +1059,9 @@ function vtile(s, v) {
   const icon = h("span", { class: "vicon" });
   icon.insertAdjacentHTML("beforeend", ISO);
   // Swap in the model's thumbnail once it has loaded; keep the outline icon if there isn't one.
-  if (v.urn && v.progress !== "failed" && state.mode === "live") {
+  if (v.thumb && v.thumbUrn === v.urn) {
+    icon.replaceChildren(h("img", { src: v.thumb, alt: "" }));
+  } else if (v.urn && v.progress !== "failed" && state.mode === "live") {
     const img = new Image();
     img.onload = () => icon.replaceChildren(img);
     img.src = `${API}/models/${v.urn}/thumbnail`;
@@ -1216,6 +1242,7 @@ function openViewer(s, v) {
       panel.onclose = () => viewer.finish();
       // Keys pressed inside the frame don't reach the page, so pass Escape on.
       win.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+      viewer.addEventListener(A.Viewing.GEOMETRY_LOADED_EVENT, () => setTimeout(() => saveViewerThumb(viewer, v), 800), { once: true });
       A.Viewing.Document.load(`urn:${v.urn}`, doc => viewer.loadDocumentNode(doc, doc.getRoot().getDefaultGeometry()),
         () => stage.replaceChildren(placeholder("This model is still processing or failed to convert. Try again in a minute.")));
     }).catch(() => stage.replaceChildren(placeholder("Couldn't load the Autodesk viewer.")));
