@@ -332,18 +332,31 @@
             {
               "title": "Build Plans REV A (3 sheets, 12/4/26)",
               "url": "",
-              "type": "pdf"
+              "type": "pdf",
+              "id": "hg-xumo-sculpture-link-1"
             },
             {
               "title": "CNC package: 3/4 MDF, 1/4 MDF, 3/4 PLY, 3/16 LEXAN .dwg",
               "url": "",
-              "type": "drive"
+              "type": "drive",
+              "id": "hg-xumo-sculpture-link-2"
             },
             {
               "title": "XUMO Sculpture - Build Model .3dm / .stp",
               "url": "",
-              "type": "drive"
+              "type": "drive",
+              "id": "hg-xumo-sculpture-link-3"
             }
+          ],
+          "layout": [
+            "models",
+            "link:hg-xumo-sculpture-link-1",
+            "refs",
+            "notes",
+            "paint",
+            "stock",
+            "link:hg-xumo-sculpture-link-2",
+            "link:hg-xumo-sculpture-link-3"
           ]
         },
         {

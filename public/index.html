@@ -186,6 +186,17 @@ body.editing .card-edit { display: inline-flex; }
 .ref-lbl { position: absolute; right: 8px; bottom: 8px; font: 500 10px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; background: rgba(10,14,20,.7); color: #fff; padding: 4px 6px; border-radius: 3px; pointer-events: none; }
 .ref-edit { position: relative; }
 .ref-edit .icon-btn { position: absolute; top: 2px; right: 2px; background: rgba(10,14,20,.7); color: #fff; padding: 0 6px; font-size: 16px; }
+.blk { position: relative; }
+.grip { display: none; }
+body.editing .grip { display: grid; place-items: center; position: absolute; left: -13px; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 13px; height: 26px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--ink-2); cursor: grab; touch-action: none; font-size: 13px; line-height: 1; }
+body.editing .blk.full > .grip { left: 0; top: 8px; transform: none; background: var(--sheet); border: 1px solid var(--rule); border-left: 0; border-radius: 0 3px 3px 0; }
+body.editing .grip:hover, body.editing .grip:focus-visible { color: var(--layout); background: var(--layout-soft); }
+body.editing .blk:has(> .grip:hover) { outline: 1px dashed var(--layout); outline-offset: 2px; }
+.card.sorting, .card.sorting * { cursor: grabbing !important; user-select: none; }
+.blk.dragging { opacity: .45; }
+.blk.drop-before { box-shadow: 0 -3px 0 var(--layout); }
+.blk.drop-after { box-shadow: 0 3px 0 var(--layout); }
 .body { padding: 12px 14px 14px; display: grid; gap: 12px; }
 .notes { margin: 0; padding-left: 16px; color: var(--ink); font-size: 13px; display: grid; gap: 3px; }
 .paint-notes { border-left: 3px solid #b5413a; padding: 2px 0 2px 10px; display: grid; gap: 4px; }
@@ -838,18 +849,122 @@ function card(p, s) {
         h("button", { class: "icon-btn", title: "Move down", "aria-label": "Move down", onclick: () => move(p, s, 1) }, "↓"),
         h("button", { class: "icon-btn", title: "Duplicate", "aria-label": `Duplicate ${s.title}`, onclick: () => duplicate(p, s) }, "⧉"),
         h("button", { class: "icon-btn", title: "Edit", "aria-label": `Edit ${s.title}`, onclick: () => openSectionEditor(p, s) }, "✎"))),
-    vs.length ? h("div", { class: "viewers" + (vs.length > 1 ? " two" : "") }, vs.map(v => vtile(s, v)),
-      h("button", { class: "add-model", type: "button", onclick: () => openSectionEditor(p, s, { addModel: true }) }, "+ Add another model")) : null,
-    (s.refs || []).length ? h("div", { class: "refs" + (s.refs.length > 1 ? " many" : "") },
-      s.refs.map((r, i) => h("button", { class: "ref", "aria-label": `Open reference image ${i + 1} for ${s.title}`, onclick: () => openRefs(s, i) },
-        h("img", { src: r.url, alt: "", loading: "lazy" }))),
-      h("span", { class: "ref-lbl" }, "Reference")) : null,
-    (notes.length || paint.length || (s.materials || []).length || (s.links || []).length) ? h("div", { class: "body" },
-      notes.length ? h("ul", { class: "notes" }, notes.map(n => h("li", {}, n))) : null,
-      paint.length ? h("div", { class: "paint-notes" }, h("span", { class: "lbl" }, "Paint"), h("ul", { class: "notes" }, paint.map(n => h("li", {}, n)))) : null,
-      (s.materials || []).length ? h("div", { class: "mats" }, h("span", { class: "lbl" }, "Stock"), s.materials.map(m => h("span", { class: "mat" }, m))) : null,
-      (s.links || []).length ? h("ul", { class: "links" }, s.links.map(linkRow)) : null) : null,
+    layoutBlocks(p, s, cardBlocks(p, s, notes, paint)),
     commentsBlock(p, s));
+}
+
+// A card is a stack of blocks (models, reference images, notes, paint, stock, and each file/link on its own).
+// They show in this default order unless someone dragged them around in Edit mode, which saves s.layout (block keys).
+function linkEntries(s) {
+  const seen = {};
+  return (s.links || []).map(l => {
+    if (l.id) return [l, "link:" + l.id];
+    const t = l.title || "";
+    seen[t] = (seen[t] || 0) + 1;
+    return [l, `link:${t}#${seen[t]}`];
+  });
+}
+function cardBlocks(p, s, notes, paint) {
+  const vs = s.viewers || [];
+  const blocks = [];
+  if (vs.length) blocks.push({ key: "models", label: "3D models", full: true, el: h("div", { class: "viewers" + (vs.length > 1 ? " two" : "") }, vs.map(v => vtile(s, v)),
+    h("button", { class: "add-model", type: "button", onclick: () => openSectionEditor(p, s, { addModel: true }) }, "+ Add another model")) });
+  if ((s.refs || []).length) blocks.push({ key: "refs", label: "reference images", full: true, el: h("div", { class: "refs" + (s.refs.length > 1 ? " many" : "") },
+    s.refs.map((r, i) => h("button", { class: "ref", "aria-label": `Open reference image ${i + 1} for ${s.title}`, onclick: () => openRefs(s, i) },
+      h("img", { src: r.url, alt: "", loading: "lazy" }))),
+    h("span", { class: "ref-lbl" }, "Reference")) });
+  if (notes.length) blocks.push({ key: "notes", label: "build notes", el: h("ul", { class: "notes" }, notes.map(n => h("li", {}, n))) });
+  if (paint.length) blocks.push({ key: "paint", label: "paint notes", el: h("div", { class: "paint-notes" }, h("span", { class: "lbl" }, "Paint"), h("ul", { class: "notes" }, paint.map(n => h("li", {}, n)))) });
+  if ((s.materials || []).length) blocks.push({ key: "stock", label: "stock", el: h("div", { class: "mats" }, h("span", { class: "lbl" }, "Stock"), s.materials.map(m => h("span", { class: "mat" }, m))) });
+  for (const [l, key] of linkEntries(s)) blocks.push({ key, label: l.title || "link", link: true, el: linkRow(l) });
+  return arrangeBlocks(blocks, s.layout);
+}
+// Blocks named in the saved layout go in that order. One the layout doesn't know yet (a new link, paint notes
+// added later) slots in just before the next block that followed it in the default order, or at the end.
+function arrangeBlocks(blocks, layout) {
+  if (!Array.isArray(layout) || !layout.length) return blocks;
+  const byKey = new Map(blocks.map(b => [b.key, b]));
+  const out = [...new Set(layout)].map(k => byKey.get(k)).filter(Boolean);
+  blocks.forEach((b, i) => {
+    if (out.includes(b)) return;
+    const next = blocks.slice(i + 1).find(x => out.includes(x));
+    next ? out.splice(out.indexOf(next), 0, b) : out.push(b);
+  });
+  return out;
+}
+// Models and reference images run edge to edge; everything else sits in padded .body groups, with neighbouring
+// links sharing one list. Each block gets a grip that shows in Edit mode.
+function layoutBlocks(p, s, blocks) {
+  const out = [];
+  let body = null, list = null;
+  const keys = blocks.map(b => b.key);
+  for (const b of blocks) {
+    const grip = h("button", { class: "grip", type: "button", title: "Drag to move (or focus and use the arrow keys)", "aria-label": `Move ${b.label}`,
+      onpointerdown: e => dragBlock(e, s, b.key), onkeydown: e => nudgeBlock(e, s, keys, b.key) }, "⠿");
+    if (b.link) {
+      b.el.classList.add("blk"); b.el.dataset.block = b.key; b.el.prepend(grip);
+      if (!body) out.push(body = h("div", { class: "body" }));
+      if (!list) body.append(list = h("ul", { class: "links" }));
+      list.append(b.el);
+      continue;
+    }
+    const blk = h("div", { class: "blk" + (b.full ? " full" : ""), "data-block": b.key }, grip, b.el);
+    list = null;
+    if (b.full) { body = null; out.push(blk); }
+    else { if (!body) out.push(body = h("div", { class: "body" })); body.append(blk); }
+  }
+  return out;
+}
+function saveLayout(s, keys, focusKey) {
+  // Links without an id are keyed by title; give them ids now so the saved order survives renaming them.
+  const ids = new Map();
+  for (const [l, k] of linkEntries(s)) { if (!l.id) l.id = uid(l.title || "link"); ids.set(k, "link:" + l.id); }
+  s.layout = keys.map(k => ids.get(k) || k);
+  saveHub(); render();
+  if (focusKey) document.querySelector(`.blk[data-block="${CSS.escape(ids.get(focusKey) || focusKey)}"] .grip`)?.focus();
+}
+function nudgeBlock(e, s, keys, key) {
+  const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+  if (!d) return;
+  e.preventDefault();
+  const i = keys.indexOf(key), j = i + d;
+  if (j < 0 || j >= keys.length) return;
+  const next = [...keys];
+  [next[i], next[j]] = [next[j], next[i]];
+  saveLayout(s, next, key);
+}
+// Drag a block by its grip: a line shows where it will land; let go to drop it there, Esc to cancel.
+function dragBlock(e, s, key) {
+  if (e.button) return;
+  e.preventDefault();
+  const card = e.target.closest(".card"), me = e.target.closest(".blk");
+  const blks = [...card.querySelectorAll(".blk")];
+  let before;   // the block it lands before (null = the end), undefined = where it already is
+  const clear = () => blks.forEach(b => b.classList.remove("drop-before", "drop-after"));
+  me.classList.add("dragging"); card.classList.add("sorting");
+  const onMove = ev => {
+    const r = card.getBoundingClientRect();
+    if (ev.clientY < r.top + 30) card.scrollTop -= 12; else if (ev.clientY > r.bottom - 30) card.scrollTop += 12;
+    const t = blks.find(b => { const br = b.getBoundingClientRect(); return ev.clientY < br.top + br.height / 2; }) || null;
+    clear();
+    const i = t ? blks.indexOf(t) : blks.length;
+    if (blks[i] === me || blks[i - 1] === me) { before = undefined; return; }
+    before = t;
+    t ? t.classList.add("drop-before") : blks.at(-1).classList.add("drop-after");
+  };
+  const end = drop => {
+    removeEventListener("pointermove", onMove); removeEventListener("pointerup", onUp);
+    removeEventListener("pointercancel", onCancel); removeEventListener("keydown", onKey);
+    clear(); me.classList.remove("dragging"); card.classList.remove("sorting");
+    if (!drop || before === undefined) return;
+    const keys = blks.map(b => b.dataset.block).filter(k => k !== key);
+    keys.splice(before ? keys.indexOf(before.dataset.block) : keys.length, 0, key);
+    saveLayout(s, keys);
+  };
+  const onUp = () => end(true), onCancel = () => end(false);
+  const onKey = ev => { if (ev.key === "Escape") end(false); };
+  addEventListener("pointermove", onMove); addEventListener("pointerup", onUp);
+  addEventListener("pointercancel", onCancel); addEventListener("keydown", onKey);
 }
 
 function vtile(s, v) {
@@ -892,7 +1007,7 @@ function duplicate(p, s) {
   copy.id = uid(s.title);
   copy.title = `${s.title} (copy)`;
   copy.viewers = (copy.viewers || []).map(v => ({ label: v.label }));
-  copy.links = (copy.links || []).map(l => ({ title: l.title, url: "", type: l.type }));
+  copy.links = (copy.links || []).map(l => ({ id: l.id, title: l.title, url: "", type: l.type }));
   p.sections.splice(p.sections.indexOf(s) + 1, 0, copy);
   saveHub(); render();
   openSectionEditor(p, copy);
