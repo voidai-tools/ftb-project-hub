@@ -46,6 +46,13 @@ const MIGRATIONS = [
     overview.viewers = moving;   // replaces the viewer Overview had
     top.viewers = [...top.viewers.filter(v => !v.urn), ...(top.viewers.some(v => !v.urn) ? [] : [{ label: top.title }])];
   } },
+  { id: "xumo-plans-under-model", run: hub => {   // 2026-12-04: Ben wants the Build Plans PDF right under the sculpture's 3D model
+    const s = hub.projects.find(x => x.id === "hg-xumo")?.sections?.find(x => x.id === "hg-xumo-sculpture");
+    const plans = s?.links?.find(l => /build plans/i.test(l.title || ""));
+    if (!plans) return;
+    for (const l of s.links) l.id ||= `${s.id}-link-${s.links.indexOf(l) + 1}`;
+    s.layout = ["models", "link:" + plans.id, "refs", "notes", "paint", "stock", ...s.links.filter(l => l !== plans).map(l => "link:" + l.id)];
+  } },
 ];
 
 const APS = "https://developer.api.autodesk.com";
