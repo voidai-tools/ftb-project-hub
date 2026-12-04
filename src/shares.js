@@ -76,7 +76,7 @@ export async function sharePage(request, env, url, getToken) {
   <iframe id="v" src="https://sketchfab.com/models/${share.sketchfab}/embed?autostart=1&ui_theme=dark&ui_infos=0&ui_watermark_link=0&dnt=1" title="${esc(title)}"
     allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen style="border:0;width:100%;height:calc(100% - 52px)"></iframe>`, esc(title), share.dark), { headers });
   const stage = share.dark
-    ? `viewer.setBackgroundColor(70, 72, 78, 18, 19, 22); viewer.setGroundShadow(true); viewer.setQualityLevel(true, true); viewer.setTheme("dark-theme");`
+    ? `const lp = (Autodesk.Viewing.Private.LightPresets || []).findIndex(p => p.name === "Snow Field"); if (lp >= 0) viewer.setLightPreset(lp); viewer.setEnvMapBackground(false); viewer.setBackgroundColor(236, 238, 241, 190, 195, 202); viewer.setGroundShadow(true); viewer.setQualityLevel(true, true); viewer.setTheme("dark-theme");`
     : "";
   return new Response(page(title, `
   <div id="v"></div>
