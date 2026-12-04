@@ -297,7 +297,7 @@ body.editing .add-model { display: block; }
   .pnav { display: none; }
 }
 /* shop board */
-.lanes { display: grid; grid-template-columns: .8fr repeat(var(--n, 3), minmax(0, 1fr)) .9fr; gap: 16px; padding-bottom: 48px; align-items: start; }
+.lanes { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)) .9fr; gap: 16px; padding-bottom: 48px; align-items: start; }
 .lane { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .lane-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 3px solid var(--lane, var(--rule)); padding-bottom: 6px; }
 .lane-h b { font: 700 17px/1 var(--f-display); letter-spacing: .06em; text-transform: uppercase; color: var(--lane, var(--ink)); }
@@ -313,8 +313,7 @@ body.editing .add-model { display: block; }
 .seg button[aria-selected="true"] { background: var(--layout-soft); color: var(--layout); }
 .seg b { font: 600 11px/1 var(--f-mono); background: var(--paper); border-radius: 999px; padding: 3px 6px; }
 .lane.done { --lane: var(--ok); }
-.lane.queued { --lane: var(--ink-2); }
-.lane.queued .order { box-shadow: none; background: transparent; border-style: dashed; }
+.order.queued { box-shadow: none; background: transparent; border-style: dashed; }
 .order { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; box-shadow: var(--shadow); }
 .order.stale { border-color: var(--warn); }
 .order-t { display: flex; gap: 8px; align-items: start; }
@@ -443,7 +442,7 @@ body.editing .add-model { display: block; }
 .tt-dialog p { margin: 0; }
 .tt-files, .tt-signin { display: grid; gap: 10px; }
 @media (max-width: 560px) { .drawer { padding-inline: 16px; } }
-@media (max-width: 1400px) { .lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lane.queued { order: 9; } }
+@media (max-width: 1100px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .lanes { grid-template-columns: 1fr; } }
 
@@ -2180,9 +2179,11 @@ const BOARDS = {
 const boardOf = o => (BOARDS[o.board] ? o.board : "shop");
 const colsOf = o => BOARDS[boardOf(o)].cols;
 const onBoard = (all, b) => all.filter(o => boardOf(o) === b);
-// Which column an order sits in (-1 when it's queued, completed or gone). In-progress jobs with an unknown shop show in the second column.
+// Which column an order sits in (-1 when it's completed or gone). In-progress jobs with an unknown shop show in the second column.
+// There's no Queued column any more: an old queued job shows at the top of the shop it's for.
 function colOf(o) {
   const cols = colsOf(o);
+  if (o.status === "queued") return Math.max(0, cols.findIndex(c => c.dept === o.dept));
   if (o.status === "in-progress") { const i = cols.findIndex(c => c.dept === o.dept); return i < 0 ? 1 : i; }
   return cols.findIndex(c => c.waiting && c.waiting === o.status);
 }
@@ -2211,14 +2212,12 @@ function renderPickup(main) {
   const lane = (cls, title, note, list, empty, extra, top) => h("section", { class: `lane ${cls}` },
     h("div", { class: "lane-h" }, h("b", {}, title), h("span", {}, note ? `${list.length} · ${note}` : list.length)),
     top, list.length ? list.map(orderCard) : h("div", { class: "lane-empty" }, empty), extra);
-  const queued = orders.filter(o => o.status === "queued").sort(byOldest);
   const done = orders.filter(o => o.status === "done").sort(byOldest);
   const out = orders.filter(o => o.status === "out" && new Date(o.statusAt) > dayAgo).sort(byOldest).reverse();
   const outList = out.length ? h("details", { class: "outs" }, h("summary", {}, `Out the door today · ${out.length}`),
     h("ul", {}, out.map(o => h("li", {}, h("span", {}, o.title, o.outTag ? ` · ${o.outTag}` : ""),
       h("button", { class: "icon-btn", "aria-label": `Open ${o.title}`, onclick: () => state.mode === "live" ? openJob(o.id) : openOrderEditor(o) }, "✎"))))) : null;
   const drawLanes = () => area.replaceChildren(h("div", { class: "lanes", style: `--n:${board.cols.length}` },
-    lane("queued", "Queued", "not on TV", queued, "Nothing waiting to start."),
     board.cols.map((c, i) => lane(c.cls, c.title, "", shopList(orders, i), c.empty, null, i === 0 && state.mode === "live" ? quickAdd(bid, c) : null)),
     lane("done", "Completed", "", done, "Nothing finished yet.", outList)));
   state.redrawJobs = () => state.mode === "live" && state.taskQuery.trim() ? renderSearchResults(area) : drawLanes();
@@ -2246,7 +2245,7 @@ function orderCard(o) {
   else if (o.status === "done") actions = [btn("Out the door", "out")];
   const subs = o.subs || [], subsDone = subs.filter(x => x.status === "done").length;
   const open = state.mode === "live" ? e => { if (!e.target.closest("button, input, a, label")) openJob(o.id); } : null;
-  const card = h("article", { class: "order" + (isStale(o) ? " stale" : "") + (open ? " clickable" : ""), onclick: open },
+  const card = h("article", { class: "order" + (o.status === "queued" ? " queued" : "") + (isStale(o) ? " stale" : "") + (open ? " clickable" : ""), onclick: open },
     h("div", { class: "order-t" }, stepCheck(o, subs), h("b", {}, o.title, o.qty > 1 ? ` ×${o.qty}` : ""), refThumbs(o), chip),
     h("div", { class: "order-m" },
       o.for ? h("span", {}, "For ", h("strong", {}, o.for)) : null,
@@ -2355,10 +2354,11 @@ async function advance(o, to) {
 }
 
 // Every spot an order can be, as one list for the editor.
-function placesFor(bid) {
+// "Queued for…" spots only show for an old job that's still queued; new jobs can't be queued any more.
+function placesFor(bid, withQueued = false) {
   const cols = BOARDS[bid].cols;
   return [
-    ...cols.map(c => ({ label: `Queued for ${c.title.toLowerCase().replace("cnc", "CNC")}`, status: "queued", dept: c.dept })),
+    ...(withQueued ? cols : []).map(c => ({ label: `Queued for ${c.title.toLowerCase().replace("cnc", "CNC")}`, status: "queued", dept: c.dept })),
     ...cols.flatMap(c => [
       ...(c.waiting ? [{ label: `${c.title} · waiting`, status: c.waiting }] : []),
       { label: `${c.title} · ${c.doing.toLowerCase()}`, status: "in-progress", dept: c.dept }]),
@@ -2367,7 +2367,7 @@ function placesFor(bid) {
   ];
 }
 function placeOf(o) {
-  const places = placesFor(boardOf(o));
+  const places = placesFor(boardOf(o), true);
   return places.find(p => p.status === o.status && (!p.dept || p.dept === o.dept))
     || places.find(p => p.status === o.status && p.dept === colsOf(o)[1]?.dept) || places.find(p => p.status === o.status) || places[0];
 }
@@ -2375,8 +2375,8 @@ function placeOf(o) {
 function openOrderEditor(o) {
   const isNew = !o;
   const bid = o ? boardOf(o) : (BOARDS[state.board] ? state.board : "shop");
-  const d = o ? { ...o } : { status: "queued", dept: BOARDS[bid].cols[0].dept, ...(bid === "shop" ? {} : { board: bid }) };
-  const PLACES = placesFor(bid);
+  const d = o ? { ...o } : { status: "in-progress", dept: BOARDS[bid].cols[0].dept, ...(bid === "shop" ? {} : { board: bid }) };
+  const PLACES = placesFor(bid, d.status === "queued");
   const title = h("input", { id: "o-title", value: d.title || "", placeholder: "Tiny Onion Sign", required: true });
   const qty = h("input", { id: "o-qty", type: "number", min: "1", value: d.qty || 1 });
   const here = PLACES.find(x => x.label === placeOf(d).label);
@@ -2427,7 +2427,7 @@ function enterTv(bid = "shop") {
   document.body.append(host);
   const draw = () => {
     const now = new Date();
-    const all = onBoard(state.orders || [], bid);
+    const all = onBoard(state.orders || [], bid).filter(o => o.status !== "queued");
     const item = o => h("div", { class: "tvb-item" },
       h("div", { class: "t" }, h("span", {}, o.title, o.qty > 1 ? ` ×${o.qty}` : ""), refThumbs(o, { tv: true })),
       [o.for ? `For ${o.for}` : null, o.location].some(Boolean) ? h("div", { class: "who" }, [o.for ? `For ${o.for}` : null, o.location].filter(Boolean).join(" · ")) : null,
@@ -2645,7 +2645,7 @@ function drawJob(drawer, { order: o, subtasks, path }, opts = {}) {
     } });
     where = h("label", { class: "dr-done" }, box, "Done");
   } else {
-    const places = placesFor(boardOf(o)), here = placeOf(o);
+    const places = placesFor(boardOf(o), o.status === "queued"), here = placeOf(o);
     const sel = h("select", { "aria-label": "Where it is", onchange: () => {
       const p = places[+sel.value];
       Object.assign(o, { status: p.status, dept: p.dept || o.dept, statusAt: new Date().toISOString(), finished: false, finishedAt: "" });
