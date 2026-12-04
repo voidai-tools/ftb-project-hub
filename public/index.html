@@ -394,21 +394,24 @@ body.editing .add-model { display: block; }
 .dr-files .ft { flex: none; width: 40px; height: 32px; }
 .dr-files .fthumb { flex: none; width: 40px; height: 32px; border-radius: 4px; overflow: hidden; }
 .jrefs { display: flex; gap: 4px; flex: none; align-items: center; }
-.jrefs .ref, .dr-refs .ref { width: 44px; height: 44px; padding: 0; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; background: var(--paper); cursor: zoom-in; flex: none; }
-.jrefs .ref img, .dr-refs .ref img { width: 100%; height: 100%; max-height: none; object-fit: cover; display: block; padding: 0; }
+.jrefs .ref, .dr-refs .ref { padding: 0; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; background: var(--paper); cursor: zoom-in; flex: none; display: block; }
+/* The whole picture, never cropped: as tall as the slot allows, as wide as its shape needs. */
+.jrefs .ref img, .dr-refs .ref img { display: block; width: auto; height: auto; max-width: 140px; max-height: 64px; object-fit: contain; padding: 0; }
+.dr-refs .ref img { max-width: 100%; max-height: 220px; }
 .jrefs .ref:hover, .dr-refs .ref:hover { border-color: var(--ink-2); }
 .jrefs .more { font: 500 11px/1 var(--f-mono); color: var(--ink-2); }
 .order.drag-ref { outline: 2px dashed var(--layout); outline-offset: 2px; }
 .dr-refs { display: flex; flex-wrap: wrap; gap: 8px; }
 .dr-refs .refcell { position: relative; }
-.dr-refs .ref { width: 72px; height: 72px; }
+.dr-refs .refcell { max-width: 100%; }
 .dr-refs .unpin { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink-2); font-size: 12px; line-height: 1; cursor: pointer; padding: 0; }
-.dr-refs .addref { width: 72px; height: 72px; border: 1px dashed var(--rule); border-radius: 5px; background: none; color: var(--ink-2); font-size: 12px; cursor: pointer; }
+.dr-refs .addref { padding: 10px 14px; border: 1px dashed var(--rule); border-radius: 5px; background: none; color: var(--ink-2); font-size: 12px; cursor: pointer; }
 .dr-refs .addref:hover { border-color: var(--layout); color: var(--layout); }
 .dr-files .pin[aria-pressed="true"] { color: var(--layout); }
 .dr-files .pin[aria-pressed="false"] { opacity: .45; }
 .tvb-item .t { display: flex; gap: 1vh; align-items: start; justify-content: space-between; }
-.tvb-item .jrefs .ref { width: 6vh; height: 6vh; cursor: default; border-radius: .6vh; }
+.tvb-item .jrefs .ref { cursor: default; border-radius: .6vh; }
+.tvb-item .jrefs .ref img { max-width: 18vh; max-height: 9vh; }
 .dr-files .fthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dr-files .fi { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .dr-files .fi a, .dr-files .fi span { font-weight: 500; overflow-wrap: anywhere; color: var(--ink); }
@@ -2248,15 +2251,13 @@ function refLightbox(refs, i) {
   openLightbox(refs.map(r => ({ id: r.key, project: "", full: fileUrl(r.key), thumb: fileUrl(r.thumb || r.key),
     caption: r.name, ref: true, email: null, download: r.name })), i);
 }
-function refThumbs(o, { max = 3, tv = false } = {}) {
-  const refs = o.refs || [];
+function refThumbs(o, { tv = false } = {}) {
+  const refs = (o.refs || []).slice(-1);   // one reference image per job: the newest
   if (!refs.length) return null;
-  const shown = refs.slice(0, max);
-  return h("div", { class: "jrefs" }, shown.map((r, i) => tv
+  return h("div", { class: "jrefs" }, refs.map((r, i) => tv
       ? h("span", { class: "ref" }, h("img", { src: fileUrl(r.thumb || r.key), alt: "" }))
       : h("button", { class: "ref", title: r.name, "aria-label": `Reference image: ${r.name}`, onclick: e => { e.stopPropagation(); refLightbox(refs, i); } },
-          h("img", { src: fileUrl(r.thumb || r.key), alt: "", loading: "lazy" }))),
-    refs.length > max ? h("span", { class: "more" }, `+${refs.length - max}`) : null);
+          h("img", { src: fileUrl(r.thumb || r.key), alt: "", loading: "lazy" }))));
 }
 // Pin (or unpin) an image file as a card reference. A small thumbnail is made in the browser the first time.
 async function pinRef(o, f, on, source) {
@@ -2274,7 +2275,7 @@ async function pinRef(o, f, on, source) {
   return data;
 }
 async function addRefImages(o, files) {
-  const imgs = files.filter(f => /^image\//.test(f.type));
+  const imgs = files.filter(f => /^image\//.test(f.type)).slice(0, 1);   // one per job
   if (!imgs.length) { toast("Reference images need to be pictures (JPG, PNG…)"); return []; }
   const added = [];
   for (const file of imgs) {
@@ -2283,11 +2284,12 @@ async function addRefImages(o, files) {
       (o.files ||= []).push(f);
       const b = (state.orders || []).find(x => x.id === o.id);
       if (b) b.fileCount = (b.fileCount || 0) + 1;
-      await pinRef(o, f, true, file);
+      const old = (await pinRef(o, f, true, file)).refs.filter(r => r.key !== f.key);
+      for (const r of old) await pinRef(o, { key: r.key, thumb: r.thumb }, false);   // the new one replaces it on the card; the file stays
       added.push(f);
     } catch (e) { toast(`${file.name}: ${e.message}`); }
   }
-  if (added.length) toast(`${o.title}: ${added.length} reference image${added.length > 1 ? "s" : ""} added`);
+  if (added.length) toast(`${o.title}: reference image set`);
   return added;
 }
 // Drop a picture straight onto a card to pin it there.
@@ -2400,7 +2402,7 @@ function enterTv(bid = "shop") {
     const now = new Date();
     const all = onBoard(state.orders || [], bid);
     const item = o => h("div", { class: "tvb-item" },
-      h("div", { class: "t" }, h("span", {}, o.title, o.qty > 1 ? ` ×${o.qty}` : ""), refThumbs(o, { max: 2, tv: true })),
+      h("div", { class: "t" }, h("span", {}, o.title, o.qty > 1 ? ` ×${o.qty}` : ""), refThumbs(o, { tv: true })),
       [o.for ? `For ${o.for}` : null, o.location].some(Boolean) ? h("div", { class: "who" }, [o.for ? `For ${o.for}` : null, o.location].filter(Boolean).join(" · ")) : null,
       o.status === "in-progress"
         ? h("div", { class: "wait" + (o.finished ? " finished" : "") }, o.finished ? `Finished · ${waited(o.finishedAt || o.statusAt)}` : `${colsOf(o)[colOf(o)].doing} · ${waited(o.statusAt)}`)
@@ -2579,7 +2581,11 @@ function fileRow(o, f, redraw) {
   const pin = href && !o.parentId && /^image\//.test(f.type || "") ? h("button", { class: "icon-btn pin", "aria-pressed": String(!!f.ref),
     title: f.ref ? "Shown on the card · click to take it off" : "Show on the card as a reference image",
     "aria-label": `${f.ref ? "Take off the card" : "Show on the card"}: ${f.name}`, onclick: async () => {
-      try { await pinRef(o, f, !f.ref); redraw(); } catch (e) { toast(e.message); }
+      try {
+        const { refs } = await pinRef(o, f, !f.ref);
+        if (!f.ref) for (const r of refs.filter(r => r.key !== f.key)) await pinRef(o, { key: r.key, thumb: r.thumb }, false);
+        redraw();
+      } catch (e) { toast(e.message); }
     } }, "📌") : null;
   const meta = href ? [fmtSize(f.size), f.by, shortDate(f.at)].filter(Boolean).join(" · ") : "In the TickTick backup · file not copied over";
   return h("li", { class: href ? "" : "legacy" },
@@ -2623,17 +2629,17 @@ function drawJob(drawer, { order: o, subtasks, path }, opts = {}) {
 
   const fileList = h("ul", { class: "dr-files" });
   const refBox = h("div", { class: "dr-refs" });
-  const refPick = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: async () => {
+  const refPick = h("input", { type: "file", accept: "image/*", hidden: true, onchange: async () => {
     const fs = [...refPick.files]; refPick.value = ""; await addRefImages(o, fs); drawFiles();
   } });
   const drawRefs = () => {
-    const refs = jobRefs(o);
+    const refs = jobRefs(o).slice(-1);
     refBox.replaceChildren(...refs.map((r, i) => h("div", { class: "refcell" },
-      h("button", { class: "ref", title: r.name, "aria-label": `Open ${r.name}`, onclick: () => refLightbox(refs, i) }, h("img", { src: fileUrl(r.thumb || r.key), alt: "" })),
+      h("button", { class: "ref", title: r.name, "aria-label": `Open ${r.name}`, onclick: () => refLightbox(refs, i) }, h("img", { src: fileUrl(r.key), alt: "" })),
       h("button", { class: "unpin", title: "Take off the card (the file stays in Files)", "aria-label": `Take ${r.name} off the card`, onclick: async () => {
         try { await pinRef(o, o.files.find(f => f.key === r.key), false); drawFiles(); } catch (e) { toast(e.message); }
       } }, "×"))),
-      h("button", { class: "addref", onclick: () => refPick.click() }, "+ Add image"));
+      h("button", { class: "addref", onclick: () => refPick.click() }, refs.length ? "Replace" : "+ Add image"));
   };
   const drawFiles = () => { fileList.replaceChildren(...(o.files || []).map(f => fileRow(o, f, drawFiles))); if (!isSub) drawRefs(); };
   drawFiles();
@@ -2699,7 +2705,7 @@ function drawJob(drawer, { order: o, subtasks, path }, opts = {}) {
     where, title, note,
     isSub ? null : h("section", { class: "dr-sec", ondragover: e => { e.preventDefault(); e.stopPropagation(); },
       ondrop: async e => { e.preventDefault(); e.stopPropagation(); drawer.classList.remove("drag"); await addRefImages(o, [...e.dataTransfer.files]); drawFiles(); } },
-      h("h4", {}, "Reference images", h("span", { class: "n" }, "shown on the card · paste or drop pictures here")), refBox, refPick),
+      h("h4", {}, "Reference image", h("span", { class: "n" }, "shown on the card · paste or drop a picture here")), refBox, refPick),
     h("section", { class: "dr-sec" }, h("h4", {}, "Files", h("span", { class: "n" }, (o.files || []).length || "")), fileList, drop, pick),
     h("section", { class: "dr-sec" }, h("h4", {}, "Subtasks", subCount), subList, addSub),
     h("div", { class: "dr-foot" },
