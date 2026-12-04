@@ -633,12 +633,12 @@ const TYPES = {
   drive: { label: "DRV", color: "#3a7d44" }, pdf: { label: "PDF", color: "#c4392f" }, autodesk: { label: "3D", color: "#1b1f24" },
   "3dm": { label: "3DM", color: "#6b5bd6" }, skp: { label: "SKP", color: "#b5413a" }, dxf: { label: "DXF", color: "#0f7c8c" },
   dwg: { label: "DWG", color: "#9a6a1f" }, stp: { label: "STP", color: "#475569" }, img: { label: "IMG", color: "#a21caf" },
-  video: { label: "VID", color: "#be185d" }, link: { label: "URL", color: "#6b7380" },
+  video: { label: "VID", color: "#be185d" }, ai: { label: "AI", color: "#e8730c" }, link: { label: "URL", color: "#6b7380" },
 };
 // Names for the icon picker (Edit). A link with no chosen type gets one from its address/title (linkType).
 const TYPE_NAMES = { pdf: "PDF", drive: "Google Drive", slides: "Google Slides", docs: "Google Doc", sheets: "Google Sheet",
   "3dm": "Rhino .3dm", skp: "SketchUp .skp", dxf: "DXF", dwg: "DWG", stp: "STEP .stp", autodesk: "Autodesk viewer",
-  img: "Image", video: "Video", link: "Web link" };
+  ai: "Illustrator .ai", img: "Image", video: "Video", link: "Web link" };
 function linkType(l) {
   if (l.type && TYPES[l.type]) return l.type;
   const u = (l.url || "").toLowerCase(), t = (l.title || "").toLowerCase();
@@ -646,6 +646,7 @@ function linkType(l) {
   if (/\.skp\b|skp model/.test(u + t)) return "skp";
   if (/\.dxf\b/.test(u + t)) return "dxf";
   if (/\.dwg\b/.test(u + t)) return "dwg";
+  if (/\.ai\b/.test(t) || /\.ai(?:$|[?#])/.test(u)) return "ai";
   if (/\.ste?p\b/.test(u + t)) return "stp";
   if (/\.pdf\b|acrobat\.adobe/.test(u + t)) return "pdf";
   if (u.includes("docs.google.com/presentation")) return "slides";

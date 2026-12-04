@@ -57,6 +57,10 @@ const MIGRATIONS = [
     const s = hub.projects.find(x => x.id === "hg-xumo")?.sections?.find(x => /green wall/i.test(x.title || ""));
     for (const l of s?.links || []) if (/build plan/i.test(l.title || "")) l.type = "pdf";
   } },
+  { id: "xumo-ai-icon", run: hub => {   // 2026-12-04: Ben wants the XUMO logo art link to show the Illustrator icon
+    for (const s of hub.projects.find(x => x.id === "hg-xumo")?.sections || [])
+      for (const l of s.links || []) if (/\.ai\b|illustrator/i.test(l.title || "") || /\.ai(?:$|[?#])/i.test(l.url || "")) l.type = "ai";
+  } },
 ];
 
 const APS = "https://developer.api.autodesk.com";
