@@ -2730,7 +2730,7 @@ function drawJob(drawer, { order: o, subtasks, path }, opts = {}) {
       h("div", { class: "dr-crumbs" }, path.flatMap(p => [h("button", { class: "linkish", onclick: () => openJob(p.id) }, p.title), h("span", { "aria-hidden": "true" }, " › ")])),
       saved, h("button", { class: "icon-btn dr-x", "aria-label": "Close", onclick: closeJob }, "×")),
     where, title, note,
-    isSub ? null : h("section", { class: "dr-sec", ondragover: e => { e.preventDefault(); e.stopPropagation(); },
+    isSub ? "" : h("section", { class: "dr-sec", ondragover: e => { e.preventDefault(); e.stopPropagation(); },
       ondrop: async e => { e.preventDefault(); e.stopPropagation(); drawer.classList.remove("drag"); await addRefImages(o, [...e.dataTransfer.files]); drawFiles(); } },
       h("h4", {}, "Reference image", h("span", { class: "n" }, "shown on the card · paste or drop a picture here")), refBox, refPick),
     h("section", { class: "dr-sec" }, h("h4", {}, "Files", h("span", { class: "n" }, (o.files || []).length || "")), fileList, drop, pick),
