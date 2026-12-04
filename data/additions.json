@@ -277,6 +277,120 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hg-xumo",
+      "name": "HG XUMO",
+      "client": "Hudson Grey",
+      "status": "Ships to Vegas 12/18",
+      "sections": [
+        {
+          "id": "hg-xumo-overview",
+          "title": "Overview",
+          "notes": "CES 2027 at Carbone, Las Vegas. Client: Hudson Grey.\nDeposit in, build starting now.\nShips to Vegas 12/18.\nPaint callouts coming from HG.",
+          "links": [
+            {
+              "title": "Project Packet",
+              "url": "",
+              "type": "slides"
+            },
+            {
+              "title": "Internal Fabrication Models",
+              "url": "",
+              "type": "drive"
+            },
+            {
+              "title": "XUMO logo art (.ai, full color black + reverse)",
+              "url": "",
+              "type": "drive"
+            }
+          ]
+        },
+        {
+          "id": "hg-xumo-sculpture",
+          "title": "XUMO Letters Sculpture",
+          "stage": "design",
+          "notes": "6'-0\" L x 1'-0\" D x 1'-9\" box on a 3\" plinth (3\" reveal); 3'-4 1/2\" overall.\nLetters 1'-4 1/2\" tall, 4\" deep: lightboxes with cool white LED inside, 3/16\" sign white Lexan faces.\nLetters = (5) 3/4\" MDF layers glue-lam, 1/4\" MDF faceframe, removable 1/4\" MDF backer (LED strip on backer).\nX face: DTS print magenta C82880 / teal 10B8C0 (verify).\n1-1/2\" letter tabs drop into slots in the box top, #8 x 1-1/2\" screws up into tabs (14). LED wire runs down each tab chase.\nBox: 3/4\" ply ribs (6) + stringers, ply top/bottom plates with access windows, mitered 3/4\" MDF skins.",
+          "paint": "Letters + faceframes + backers: white\nBox + plinth: purple\nFinal callouts coming from HG",
+          "materials": [
+            "3/4\" MDF",
+            "1/4\" MDF",
+            "3/4\" Plywood",
+            "3/16\" White Lexan",
+            "Cool white LED strip"
+          ],
+          "viewers": [
+            {
+              "label": "XUMO Sculpture",
+              "fromVault": "xumo sculpture"
+            },
+            {
+              "label": "Build Model"
+            }
+          ],
+          "links": [
+            {
+              "title": "Build Plans REV A (3 sheets, 12/4/26)",
+              "url": "",
+              "type": "pdf"
+            },
+            {
+              "title": "CNC package: 3/4 MDF, 1/4 MDF, 3/4 PLY, 3/16 LEXAN .dwg",
+              "url": "",
+              "type": "drive"
+            },
+            {
+              "title": "XUMO Sculpture - Build Model .3dm / .stp",
+              "url": "",
+              "type": "drive"
+            }
+          ]
+        },
+        {
+          "id": "hg-xumo-acrylic-displays",
+          "title": "XUMO Acrylic Displays",
+          "qty": 4,
+          "stage": "design",
+          "notes": "Vinyl XUMO logo on a 1/4\" clear acrylic standee.\nUpright 1'-4\" W x 1'-6\" H on a 1'-4\" x 8\" base.",
+          "materials": [
+            "1/4\" Clear Acrylic",
+            "Printed/cut vinyl"
+          ],
+          "viewers": [
+            {
+              "label": "XUMO Acrylic Display"
+            }
+          ],
+          "links": []
+        },
+        {
+          "id": "hg-xumo-logo-vinyls",
+          "title": "8\"W XUMO Logo Vinyls",
+          "qty": 6,
+          "notes": "8\" wide XUMO logo vinyls, weeded and pre-masked.\nArt: XUMO_LOGO full color .ai files.",
+          "materials": [
+            "Vinyl",
+            "Transfer tape"
+          ],
+          "links": []
+        },
+        {
+          "id": "hg-xumo-green-wall",
+          "title": "XUMO Green Wall",
+          "stage": "design",
+          "notes": "7' x 7' flat wall with planter and side cap returns built in.\n2\" deep dimensional XUMO logo on the face.\nHG is sending moss/greenery for us to apply.",
+          "paint": "Callouts coming from HG",
+          "materials": [
+            "TBD"
+          ],
+          "viewers": [
+            {
+              "label": "XUMO Green Wall"
+            }
+          ],
+          "links": []
+        }
+      ]
     }
   ]
 }

@@ -108,7 +108,7 @@ async function route(request, env, url) {
     const todo = MIGRATIONS.filter(m => !done.includes(m.id));
     if (fresh.length || todo.length) {
       for (const p of fresh) {
-        if (!hub.projects.some(x => x.id === p.id)) hub.projects.push(structuredClone(p));
+        if (!hub.projects.some(x => x.id === p.id)) hub.projects.push(await withVaultModels(env, structuredClone(p)));
         added.push(p.id);
       }
       for (const m of todo) { m.run(hub); done.push(m.id); }
@@ -276,6 +276,21 @@ async function translate(env, urn, rootFilename) {
       output: { formats: [{ type: "svf2", views: ["2d", "3d"] }] },
     },
   });
+}
+
+// A viewer in data/additions.json can say { "fromVault": "xumo sculpture" } to reuse a model already uploaded to
+// the private vault (matched on the vault item's name or file name, case-insensitive), so it doesn't need uploading twice.
+async function withVaultModels(env, project) {
+  const wants = (project.sections || []).flatMap(s => s.viewers || []).filter(v => v.fromVault);
+  if (!wants.length) return project;
+  const items = ((await env.HUB.get("vault", "json")) || {}).items || [];
+  for (const v of wants) {
+    const q = String(v.fromVault).toLowerCase();
+    const hit = items.find(i => i.urn && i.progress !== "failed" && [i.name, i.file].some(n => (n || "").toLowerCase().includes(q)));
+    if (hit) Object.assign(v, { urn: hit.urn, progress: hit.progress || "complete" }, hit.file ? { file: hit.file } : {});
+    delete v.fromVault;
+  }
+  return project;
 }
 
 // APS URNs are the object id, base64url-encoded without padding.
