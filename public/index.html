@@ -652,14 +652,37 @@ const ISO = `<svg class="iso" viewBox="0 0 120 100" fill="none" stroke="currentC
 
 // Sketchfab links end in the model's 32-character id (…/3d-models/some-name-<id>, or …/models/<id>).
 const sketchfabId = url => (url || "").match(/sketchfab\.com\/.*?([0-9a-f]{32})/i)?.[1] || "";
-const hasModel = v => !!(v.urn || sketchfabId(v.sketchfab));
+// A model row can also hold a pasted link: an Autodesk share link, or one of our own view-only links
+// (ftbshop.fun/share/<token>, from the vault or a model's "Get a view-only link"), in either link field.
+const linkOf = v => (v.shareUrl || "").trim() || (!sketchfabId(v.sketchfab) && /^https?:\/\//i.test((v.sketchfab || "").trim()) ? v.sketchfab.trim() : "");
+const ftbShareToken = u => (u || "").match(/^https?:\/\/(?:www\.)?(?:ftbshop\.fun|[^/]+\.workers\.dev|localhost(?::\d+)?)\/share\/([A-Za-z0-9]{24})\/?(?:[?#].*)?$/)?.[1] || "";
+const hasModel = v => !!(v.urn || sketchfabId(v.sketchfab) || linkOf(v));
+// One of our own share links points at a model already in FTB storage (or a vault Sketchfab model). Swap the link for
+// that model once, so the row gets its thumbnail, download button and the full viewer, and save it.
+const resolving = new Set();
+async function resolveFtbShare(v) {
+  const token = !v.urn && ftbShareToken(linkOf(v));
+  if (!token || state.mode !== "live" || resolving.has(token)) return;
+  resolving.add(token);
+  try {
+    const r = await fetch(`${API}/shares/${token}`);
+    if (!r.ok) return;
+    const m = await r.json();
+    if (m.sketchfab) v.sketchfab = `https://sketchfab.com/models/${m.sketchfab}`;
+    else if (m.urn) { v.urn = m.urn; delete v.sketchfab; delete v.progress; }
+    else return;
+    delete v.shareUrl;
+    await saveHubQuiet(); render();
+  } catch {}
+}
 
 function viewerState(v) {
   if (v.urn && v.progress === "failed") return { cls: "expiring", text: "Conversion failed" };
   if (v.urn && statusErrors.has(v)) return { cls: "expiring", text: "Can't reach Autodesk" };
   if (v.urn) return { cls: "saved", text: v.progress && v.progress !== "complete" ? `Processing ${v.progress}` : "Saved in FTB storage" };
   if (sketchfabId(v.sketchfab)) return { cls: "saved", text: "Sketchfab" };
-  if (v.shareUrl) return { cls: "expiring", text: "Share link" };
+  if (ftbShareToken(linkOf(v))) return { cls: "saved", text: "FTB view-only link" };
+  if (linkOf(v)) return { cls: "expiring", text: "Share link" };
   return { cls: "none", text: "No model yet" };
 }
 
@@ -987,6 +1010,7 @@ function dragBlock(e, s, key) {
 }
 
 function vtile(s, v) {
+  resolveFtbShare(v);
   const st = viewerState(v);
   // A slim banner: everyone opens the full viewer anyway, so the card doesn't spend height on a preview.
   const tile = h("button", { class: "vtile", onclick: () => openViewer(s, v), "aria-label": `Open 3D viewer: ${v.label || s.title}` });
@@ -1169,11 +1193,14 @@ function openViewer(s, v) {
       A.Viewing.Document.load(`urn:${v.urn}`, doc => viewer.loadDocumentNode(doc, doc.getRoot().getDefaultGeometry()),
         () => stage.replaceChildren(placeholder("This model is still processing or failed to convert. Try again in a minute.")));
     }).catch(() => stage.replaceChildren(placeholder("Couldn't load the Autodesk viewer.")));
-  } else if (v.shareUrl && state.mode === "live") {
-    stage.append(h("iframe", { src: v.shareUrl, allowfullscreen: true, title: v.label || s.title }));
-  } else if (v.shareUrl) {
+  } else if (linkOf(v) && state.mode === "live") {
+    stage.append(h("iframe", { src: linkOf(v), allow: "fullscreen", allowfullscreen: true, title: v.label || s.title }));
+  } else if (linkOf(v) && ftbShareToken(linkOf(v))) {
+    stage.append(placeholder("This piece uses an FTB view-only link.",
+      h("a", { class: "btn primary", href: linkOf(v), target: "_blank", rel: "noopener" }, "Open link")));
+  } else if (linkOf(v)) {
     stage.append(placeholder("This piece still uses an Autodesk share link. Share links can expire; upload the model in Edit to keep it permanently.",
-      h("a", { class: "btn primary", href: v.shareUrl, target: "_blank", rel: "noopener" }, "Open share link")));
+      h("a", { class: "btn primary", href: linkOf(v), target: "_blank", rel: "noopener" }, "Open share link")));
   } else if (v.urn) {
     stage.append(placeholder("Saved in FTB storage. The 3D view loads here on the deployed hub."));
   } else {
