@@ -13,6 +13,8 @@
 //   DELETE /api/orders/:id                -> the job, its subtasks and their files
 //   POST   /api/orders/:id/files?name=    body = the file -> { file }
 //   DELETE /api/orders/:id/files?key=     -> remove one file
+//   POST   /api/orders/:id/files/ref?key=&on=1|0  body = optional small JPEG thumbnail -> { file }
+//                                            pins an image file to the job card as a reference (on=0 unpins it)
 //   GET    /api/files/<key>               -> download a file
 //   GET    /api/tasks/search?q=           -> { results } every word must match, newest first
 //   POST   /api/tasks/import              { tasks: [...] } from a TickTick backup, parsed in the browser
@@ -78,6 +80,9 @@ export async function getTask(env, id) {
   return row ? JSON.parse(row) : null;
 }
 
+// Reference images pinned to the card: just what the board needs to draw thumbnails.
+const refsOf = t => (t.files || []).filter(f => f.ref && f.key).map(f => ({ key: f.key, name: f.name, thumb: f.thumb || "" }));
+
 const summary = t => ({ id: t.id, title: t.title, status: t.status, files: (t.files || []).length });
 
 async function childrenOf(env, ids) {
@@ -109,6 +114,7 @@ export async function tasksRoute(request, env, url) {
     for (const o of orders) {
       o.subs = (kids.get(o.id) || []).sort(bySort).map(summary);
       o.fileCount = (o.files || []).length;
+      o.refs = refsOf(o);
       delete o.files;
     }
     return Response.json({ orders });
@@ -177,9 +183,37 @@ export async function tasksRoute(request, env, url) {
     } });
   }
 
-  const m = pathname.match(/^\/api\/orders\/([\w-]{1,140})(\/files)?$/);
+  const m = pathname.match(/^\/api\/orders\/([\w-]{1,140})(\/files)?(\/ref)?$/);
   if (!m) return null;
-  const [, id, files] = m;
+  const [, id, files, ref] = m;
+
+  if (ref && files && method === "POST") {
+    const key = url.searchParams.get("key") || "";
+    const task = await getTask(env, id);
+    if (!task) return Response.json({ error: "No such job" }, { status: 404 });
+    const f = (task.files || []).find(x => x.key === key);
+    if (!f) return Response.json({ error: "No such file" }, { status: 404 });
+    const on = url.searchParams.get("on") !== "0";
+    const body = on ? await request.arrayBuffer() : null;
+    if (body?.byteLength > 2 * 1024 * 1024) return Response.json({ error: "Thumbnail too big" }, { status: 413 });
+    if (body?.byteLength) {
+      const thumb = `${f.key}.thumb.jpg`;
+      await env.FILES.put(thumb, body, { httpMetadata: { contentType: "image/jpeg" }, customMetadata: { name: `${f.name} (thumbnail)`, task: id } });
+      f.thumb = thumb;
+    }
+    if (on) f.ref = true; else delete f.ref;
+    // Re-read just before writing, as with uploads, then swap in the changed file.
+    const latest = await getTask(env, id) || task;
+    latest.files = (latest.files || []).map(x => {
+      if (x.key !== f.key) return x;
+      const { ref: _r, ...rest } = x;
+      return on ? { ...rest, ref: true, ...(f.thumb ? { thumb: f.thumb } : {}) } : rest;
+    });
+    latest.updatedAt = new Date().toISOString();
+    await upsertStmt(env, latest).run();
+    return Response.json({ file: latest.files.find(x => x.key === f.key), refs: refsOf(latest) });
+  }
+  if (ref) return null;
 
   if (files && method === "POST") {
     const task = await getTask(env, id);
@@ -205,7 +239,7 @@ export async function tasksRoute(request, env, url) {
     if (!task) return Response.json({ error: "No such job" }, { status: 404 });
     const f = (task.files || []).find(x => (x.key || x.tt) === key);
     if (!f) return Response.json({ error: "No such file" }, { status: 404 });
-    if (f.key) await env.FILES.delete(f.key);
+    if (f.key) await env.FILES.delete([f.key, f.thumb].filter(Boolean));
     task.files = task.files.filter(x => x !== f);
     task.updatedAt = new Date().toISOString();
     await upsertStmt(env, task).run();
@@ -233,7 +267,7 @@ export async function tasksRoute(request, env, url) {
     const body = await request.json();
     const existing = await getTask(env, id);
     if (!existing && !body?.title) return Response.json({ error: "title required" }, { status: 400 });
-    const { files: _f, subs: _s, fileCount: _c, id: _i, ...fields } = body || {};
+    const { files: _f, subs: _s, fileCount: _c, refs: _r, id: _i, ...fields } = body || {};
     const now = new Date().toISOString();
     const task = { ...(existing || { files: [], createdAt: now }), ...fields, id, updatedAt: now };
     if (!existing) {
@@ -244,13 +278,13 @@ export async function tasksRoute(request, env, url) {
     if (task.parentId) { task.status = task.status === "done" ? "done" : "open"; delete task.board; }
     await upsertStmt(env, task).run();
     const { files, ...rest } = task;
-    return Response.json({ ok: true, order: { ...rest, fileCount: (files || []).length } });
+    return Response.json({ ok: true, order: { ...rest, fileCount: (files || []).length, refs: refsOf(task) } });
   }
 
   if (method === "DELETE") {
     const { results } = await env.DB.prepare(`WITH RECURSIVE t(id) AS (SELECT ?1 UNION SELECT tasks.id FROM tasks JOIN t ON tasks.parent_id = t.id)
       SELECT tasks.id, tasks.data FROM tasks JOIN t ON tasks.id = t.id`).bind(id).all();
-    const keys = results.flatMap(r => (JSON.parse(r.data).files || []).map(f => f.key).filter(Boolean));
+    const keys = results.flatMap(r => (JSON.parse(r.data).files || []).flatMap(f => [f.key, f.thumb]).filter(Boolean));
     for (let i = 0; i < keys.length; i += 1000) await env.FILES.delete(keys.slice(i, i + 1000));
     const ids = results.map(r => r.id);
     if (ids.length) await env.DB.prepare("DELETE FROM tasks WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).run();
