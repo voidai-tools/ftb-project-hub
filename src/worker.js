@@ -61,6 +61,24 @@ const MIGRATIONS = [
     for (const s of hub.projects.find(x => x.id === "hg-xumo")?.sections || [])
       for (const l of s.links || []) if (/\.ai\b|illustrator/i.test(l.title || "") || /\.ai(?:$|[?#])/i.test(l.url || "")) l.type = "ai";
   } },
+  { id: "gatorade-plain-cards-and-plans", run: hub => {   // 2026-12-21: Ben wants no deck notes on the Gatorade pieces, and Build Plans right under each 3D model
+    const p = hub.projects.find(x => x.id === "acronym-gatorade");
+    const plans = {
+      "acronym-gatorade-entry-walls": "https://drive.google.com/file/d/1JufS_Q7Bz2mXm_XjrxzkLY7EOKgvee1m/view?usp=drive_link",
+      "acronym-gatorade-tunnel-led": "https://drive.google.com/file/d/1PNSIoAhICqSzg-7_Mhx-1t_6W9hAUcot/view?usp=drive_link",
+    };
+    for (const s of p?.sections || []) {
+      if (s.id === "acronym-gatorade-overview") continue;
+      delete s.notes; delete s.paint; delete s.materials;
+      const url = plans[s.id];
+      if (!url || (s.links || []).some(l => l.url === url)) continue;
+      s.links ||= [];
+      for (const l of s.links) l.id ||= `${s.id}-link-${s.links.indexOf(l) + 1}`;
+      const plan = { id: `${s.id}-plans`, title: "Build Plans", url, type: "pdf" };
+      s.links.unshift(plan);
+      s.layout = ["models", "link:" + plan.id, "refs", "notes", "paint", "stock", ...s.links.slice(1).map(l => "link:" + l.id)];
+    }
+  } },
 ];
 
 const APS = "https://developer.api.autodesk.com";
