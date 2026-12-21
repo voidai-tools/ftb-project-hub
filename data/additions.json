@@ -404,6 +404,161 @@
           "links": []
         }
       ]
+    },
+    {
+      "id": "acronym-gatorade",
+      "name": "Acronym x Gatorade",
+      "client": "Acronym",
+      "status": "In design",
+      "sections": [
+        {
+          "id": "acronym-gatorade-overview",
+          "title": "Overview",
+          "notes": "SB Gatorade '27 activation for Acronym.\nVenue: Conrad LA, 8th floor Grand Park Terrace.\nFab deck Round 001, last updated 12/18/2026.\nFinal Benjamin Moore paint colors still to be confirmed (deck slide 6).\nShared materials: Chemetal 902 Brushed Aluminum, frosted orange acrylic (model shows 3/8\" sheet), light wood (options TBD).",
+          "viewers": [
+            {
+              "label": "Full layout model"
+            }
+          ],
+          "links": [
+            {
+              "title": "Fab Deck (SB_GATORADE_27)",
+              "type": "slides",
+              "url": "https://docs.google.com/presentation/d/1XwoPVXWlKPwZClI1UYHZboNRy1wtRO9IRc8a6or-TPs/edit?slide=id.h3069551013225a18_1_846#slide=id.h3069551013225a18_1_846"
+            },
+            {
+              "title": "Internal Fabrication Models",
+              "type": "drive",
+              "url": ""
+            }
+          ]
+        },
+        {
+          "id": "acronym-gatorade-entry-walls",
+          "title": "01. Orange Entry Walls",
+          "stage": "design",
+          "notes": "Entry tunnel facades around the Topaz LED walls.\n1/2\" extruded white Gatorade logo, white paint finish.\nNeon flex + lightbox effect, Gatorade orange.\nBlack fabric returns.\n4-5\" cutouts for CT camera; speakers + cable tray.",
+          "materials": [
+            "Frosted orange acrylic",
+            "Neon flex",
+            "1/2\" logo stock",
+            "Black fabric"
+          ],
+          "viewers": [
+            {
+              "label": "01. Orange Entry Walls"
+            }
+          ],
+          "links": [],
+          "paint": "Logo: white\nOrange: Gatorade orange (BM code TBC)"
+        },
+        {
+          "id": "acronym-gatorade-tunnel-led",
+          "title": "02. Tunnel - LED Walls",
+          "stage": "design",
+          "notes": "Two sides, each 8W x 4H Topaz 1.5 panels: 13'-1/2\" W x 6'-6 3/4\" H + ~6\" LED base.\n64 panels total, 48 visible (bottom row dead). Fuse truss 8x4 config.\nBrushed Chemetal finish, single piece / no seams if possible; seams align to LED tiles.\nJBL Pro SoundBar PSB-1 black (4x across tunnel + retail wall).",
+          "materials": [
+            "Chemetal 902 Brushed Aluminum",
+            "Topaz 1.5 LED panels (supplied)"
+          ],
+          "viewers": [
+            {
+              "label": "02. Tunnel - LED Walls"
+            }
+          ],
+          "links": []
+        },
+        {
+          "id": "acronym-gatorade-vignette-faster",
+          "title": "03. Vignette - Faster (Kitchen)",
+          "stage": "design",
+          "notes": "Non-functional kitchen cabinets; Corian Glacier White solid surface countertop.\nDebossed/inset Gatorade logos, bottle display with LED strip.\nFrosted orange acrylic, 75\" screen, graphics.\n4\" support added to wall + ceiling. Frosted diffused white plexi ring panel over LED.",
+          "materials": [
+            "Frosted orange acrylic",
+            "Corian Glacier White",
+            "Frosted white plexi",
+            "LED strip"
+          ],
+          "viewers": [
+            {
+              "label": "03. Vignette - Faster (Kitchen)"
+            }
+          ],
+          "links": [],
+          "paint": "Paint finish per deck (colors TBC)"
+        },
+        {
+          "id": "acronym-gatorade-vignette-longer",
+          "title": "04. Vignette - Longer (Airplane)",
+          "stage": "design",
+          "notes": "Airplane interior: dropped ceiling with embedded lights + fan.\nEmbedded TV behind airplane window; 21.5\" touchscreen; 75\" screen.\nFrosted orange acrylic, 1/2\" logo, die cut vinyl, satin black + white trim.\nDebossed/inset Gatorade logo, bottle display with LED strip, graphics.",
+          "materials": [
+            "Frosted orange acrylic",
+            "Die cut vinyl",
+            "LED strip"
+          ],
+          "viewers": [
+            {
+              "label": "04. Vignette - Longer (Airplane)"
+            }
+          ],
+          "links": [],
+          "paint": "Satin black trim, white trim (colors TBC)"
+        },
+        {
+          "id": "acronym-gatorade-vignette-better",
+          "title": "05. Vignette - Better (Mudroom)",
+          "stage": "design",
+          "notes": "Frosted orange acrylic with seams, 1/2\" logo, satin black trim.\n75\" screen + 65\" digital screen, puck lights.\nDebossed/inset Gatorade logos, bottle display with LED strip.\nProp furniture, orange branded Gatorade basket, graphics/scenic props.\nCutouts for speakers.",
+          "materials": [
+            "Frosted orange acrylic",
+            "LED strip",
+            "Puck lights"
+          ],
+          "viewers": [
+            {
+              "label": "05. Vignette - Better (Mudroom)"
+            }
+          ],
+          "links": [],
+          "paint": "Satin black trim, paint finish per deck (TBC)"
+        },
+        {
+          "id": "acronym-gatorade-retail-wall",
+          "title": "06. Retail Wall",
+          "stage": "design",
+          "notes": "Retail | LED wall with slight curve; brushed Chemetal finish, material seams shown; base finished black.\nTopaz 1.5mm screens + touch screen; dark grey vinyl (Pantone Cool Gray 9 C).\nLED strip channel on bottom front lip (CS108-2m channel, 96\" strips).\nAccess door area. JBL PSB-1 soundbar.",
+          "materials": [
+            "Chemetal 902 Brushed Aluminum",
+            "Dark grey vinyl (Cool Gray 9 C)",
+            "LED channel + strip"
+          ],
+          "viewers": [
+            {
+              "label": "06. Retail Wall"
+            }
+          ],
+          "links": [],
+          "paint": "Base: black"
+        },
+        {
+          "id": "acronym-gatorade-photo-moment",
+          "title": "07. Photo Moment - Cart + Candy Cane Post",
+          "stage": "design",
+          "notes": "Can use existing Gatorade carts as the base build.\nFabricated candy cane support pole over the cart; camera inside the bucket (pipe curve angle can be adjusted during build).\nLED strip around cooler lip. 2x iPad screens for photo capture display.\nProp bottles, 7'x7' astroturf.",
+          "materials": [
+            "Steel pipe (support pole)",
+            "LED strip",
+            "Astroturf 7'x7'"
+          ],
+          "viewers": [
+            {
+              "label": "07. Photo Moment - Cart + Candy Cane Post"
+            }
+          ],
+          "links": []
+        }
+      ]
     }
   ]
 }
