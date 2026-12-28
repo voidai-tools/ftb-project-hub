@@ -79,8 +79,27 @@ const MIGRATIONS = [
       s.layout = ["models", "link:" + plan.id, "refs", "notes", "paint", "stock", ...s.links.slice(1).map(l => "link:" + l.id)];
     }
   } },
+  { id: "gatorade-plans-faster-better", run: hub => addGatoradePlans(hub, {   // 2026-12-28: Ben sent the Faster + Better vignette build plans
+    "acronym-gatorade-vignette-faster": "https://drive.google.com/file/d/1XTgsyEbmz5bHrrzoK7k0yr1jAKZ5ooxa/view?usp=drive_link",
+    "acronym-gatorade-vignette-better": "https://drive.google.com/file/d/1FrrhpDVdq-7pzeVUFK2aYFzPEf7K1fUi/view?usp=drive_link",
+  }) },
 ];
 
+
+// Puts a "Build Plans" PDF link right under the 3D model on Acronym x Gatorade pieces (section id -> url).
+function addGatoradePlans(hub, plans) {
+  for (const s of hub.projects.find(x => x.id === "acronym-gatorade")?.sections || []) {
+    const url = plans[s.id];
+    if (!url || (s.links || []).some(l => l.url === url)) continue;
+    s.links ||= [];
+    for (const l of s.links) l.id ||= `${s.id}-link-${s.links.indexOf(l) + 1}`;
+    const plan = { id: `${s.id}-plans`, title: "Build Plans", url, type: "pdf" };
+    const rest = (s.layout || ["models", "refs", "notes", "paint", "stock", ...s.links.map(l => "link:" + l.id)]).filter(k => k !== "link:" + plan.id);
+    const at = rest.indexOf("models") + 1;
+    s.links.unshift(plan);
+    s.layout = [...rest.slice(0, at), "link:" + plan.id, ...rest.slice(at)];
+  }
+}
 const APS = "https://developer.api.autodesk.com";
 const HUB_KEY = "hub";
 

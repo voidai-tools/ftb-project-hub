@@ -494,7 +494,22 @@
               "label": "03. Vignette - Faster (Kitchen)"
             }
           ],
-          "links": []
+          "links": [
+            {
+              "id": "acronym-gatorade-vignette-faster-plans",
+              "title": "Build Plans",
+              "url": "https://drive.google.com/file/d/1XTgsyEbmz5bHrrzoK7k0yr1jAKZ5ooxa/view?usp=drive_link",
+              "type": "pdf"
+            }
+          ],
+          "layout": [
+            "models",
+            "link:acronym-gatorade-vignette-faster-plans",
+            "refs",
+            "notes",
+            "paint",
+            "stock"
+          ]
         },
         {
           "id": "acronym-gatorade-vignette-longer",
@@ -516,7 +531,22 @@
               "label": "05. Vignette - Better (Mudroom)"
             }
           ],
-          "links": []
+          "links": [
+            {
+              "id": "acronym-gatorade-vignette-better-plans",
+              "title": "Build Plans",
+              "url": "https://drive.google.com/file/d/1FrrhpDVdq-7pzeVUFK2aYFzPEf7K1fUi/view?usp=drive_link",
+              "type": "pdf"
+            }
+          ],
+          "layout": [
+            "models",
+            "link:acronym-gatorade-vignette-better-plans",
+            "refs",
+            "notes",
+            "paint",
+            "stock"
+          ]
         },
         {
           "id": "acronym-gatorade-retail-wall",
